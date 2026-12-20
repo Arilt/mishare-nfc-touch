@@ -17,3 +17,10 @@
 ### 说明
 - 根因经实测确认：入口显示的唯一门控是 system 属性 `nfc_mitouch_version`，与小米互传/NFC 版本无关；`nfc.mitouch.share.enable`、`nfc.mitouch.target.type` 非必需。
 - 适用：Redmi K40 / `alioth`（`M2012K11AC`）等缺少该 feature 的 HyperOS 机型；已验证于 HyperOS 4.0 / Android 17、Magisk `0972f67d-alpha`。
+
+## [未发布] - 构建修复
+
+### 修复
+- `build_module.py`：ZIP 条目显式使用 Unix 属性（`create_system=3`），避免 Windows 下 DOS 属性导致 Magisk 解压器跳过脚本。
+- `customize.sh`：显式为 `post-fs-data.sh` / `service.sh` / `uninstall.sh` 设置 0755 可执行位。
+- 已在 alioth 实测：刷入后重启，模块自动激活，`nfc_mitouch_version=1`、`mishare_near_share=1`。
