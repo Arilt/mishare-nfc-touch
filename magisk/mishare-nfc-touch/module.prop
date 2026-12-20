@@ -1,0 +1,7 @@
+id=mishare_nfc_touch
+name=MiShare NFC Touch Share Enabler
+version=v1.0.0
+versionCode=10000
+author=Arilt
+description=为缺少 nfc_mitouch_version 特性的机型（如 Redmi K40 / alioth）补上该 system 属性，恢复 HyperOS「小米互传 → 贴贴分享」入口。开机早期 resetprop 注入，不改任何系统分区文件，卸载重启即可完全还原。
+updateJson=https://raw.githubusercontent.com/Arilt/mishare-nfc-touch/main/update.json

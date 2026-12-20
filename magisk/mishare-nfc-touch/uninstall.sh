@@ -1,0 +1,15 @@
+#!/system/bin/sh
+# 卸载阶段：清除模块注入的属性与设置，恢复出厂状态。
+# 注意：uninstall.sh 在模块被移除时执行，此时 MODDIR 可能已变化，用固定路径。
+
+# 删除运行时属性
+if command -v resetprop >/dev/null 2>&1; then
+    resetprop -d nfc_mitouch_version 2>/dev/null
+elif [ -x /product/bin/resetprop ]; then
+    /product/bin/resetprop -d nfc_mitouch_version 2>/dev/null
+fi
+
+# 贴贴分享开关还原为默认关闭（首次安装时本模块置为 1）
+settings delete system mishare_near_share 2>/dev/null
+
+exit 0

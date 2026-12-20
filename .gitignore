@@ -1,0 +1,16 @@
+# 构建产物（由 scripts/build_module.py 或 CI 重建）
+/build/
+
+# 本地临时/工作目录
+/work/
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 首次安装标记（运行时在设备上生成，不进仓库）
+.mishare_touch_initialized
