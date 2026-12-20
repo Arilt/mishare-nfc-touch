@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # MiShare NFC Touch Share Enabler — late_start 服务脚本
 # 作用：
-#   1) 兜底重新注入 nfc_mitouch_version=1（个别 ROM 会在 post-fs-data 之后重置属性）
+#   1) 兜底重申 ro.vendor.nfc.mitouch=1（个别 ROM 会在 post-fs-data 之后重置属性）
 #   2) 首次安装后把「贴贴分享」开关置为开启，与原生支持机型一致；
 #      用标记文件保证只在首次生效，之后完全尊重用户在设置里的手动开关。
 
@@ -26,13 +26,13 @@ fi
         i=$((i + 1))
     done
 
-    # 兜底重申属性
-    CUR="$($RP nfc_mitouch_version 2>/dev/null)"
-    [ "$CUR" != "1" ] && $RP nfc_mitouch_version 1 2>/dev/null
+    # 兜底重申决定性门控属性（ro. 属性需 -n 绕过 property service）
+    $RP -n ro.vendor.nfc.mitouch 1 2>/dev/null
 
-    # 首次安装：打开「贴贴分享」开关，写标记避免以后覆盖用户选择
+    # 首次安装：在属性判定已生效后再打开「贴贴分享」开关，写标记避免以后覆盖用户选择
     MARKER="$MODDIR/.mishare_touch_initialized"
     if [ ! -f "$MARKER" ]; then
+        sleep 5
         settings put system mishare_near_share 1 2>/dev/null
         : > "$MARKER" 2>/dev/null
     fi

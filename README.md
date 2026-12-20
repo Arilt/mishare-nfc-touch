@@ -1,6 +1,6 @@
 # MiShare NFC Touch Share Enabler
 
-一个 Magisk 模块，为缺少 `nfc_mitouch_version` 特性的 HyperOS 机型恢复「小米互传 → 贴贴分享」入口。
+一个 Magisk 模块，为缺少 `ro.vendor.nfc.mitouch` 特性的 HyperOS 机型恢复「小米互传 → 贴贴分享」入口。
 
 > 贴贴分享 = 两台设备背部 NFC 区域贴近即可快速分享照片/文件/WLAN 密码等，见
 > [Xiaomi HyperConnect ab0018](https://hyperos.mi.com/continuity/abilities/ab0018)。
@@ -16,13 +16,28 @@
 
 1. **不是版本问题**：两机的 `com.miui.mishare.connectivity`（MIShare）与 `NQNfcNci`（NFC）APK 里都完整编译了 tapshare / mitouch 代码，功能代码都在。
 2. **不是小米互传版本问题**：5.4.1 与 5.5.2 都含相同入口逻辑。
-3. **真正的门控**是一个 system 属性 **`nfc_mitouch_version`**：
-   - `houji` 通过 `/product/etc/cust_features/device_features.xml` 里的
-     `<float name="nfc_mitouch_version">1</float>` 把它置为 `1`；
-   - `alioth` 的 `device_features` 里没有该项 → 属性为空 → MIShare 判定"不支持贴贴分享" → 入口隐藏。
-4. 实测：仅 `resetprop nfc_mitouch_version 1` + 重启 NFC / MIShare 服务，入口即完整出现，开关可正常打开。`nfc.mitouch.share.enable`、`nfc.mitouch.target.type` 等非必需。
+3. **真正的门控**是一个 vendor 属性 **`ro.vendor.nfc.mitouch`**：
+   - 判定方是 `com.xiaomi.mi_connect_service` 里的 `lyra-NfcHelper`（日志 tag `lyra-NfcHelperTag`），它调用 `isDeviceSupportedTapShare` / `isMiTouchSupported`，读的就是 `ro.vendor.nfc.mitouch`。
+   - 实测判定日志：
+     ```
+     # alioth 缺失该属性时：
+     I/lyra-NfcHelperTag: current device support tapshare: false
+     W/lyra-NfcHelperTag: MiNfcAdapter is not supported
+     I/lyra-NfcHelperTag: submitNfcInit ret:3501001
 
-本模块因此在开机早期（`post-fs-data`）用 Magisk `resetprop` 注入 `nfc_mitouch_version=1`，并在 `service.sh` 中兜底重申；首次安装后自动把开关置为开启（之后尊重用户手动设置）。
+     # resetprop -n ro.vendor.nfc.mitouch 1 后重启 mi_connect_service：
+     I/lyra-NfcHelperTag: MiNfcAdapter init suc
+     I/lyra-NfcHelperTag: submitNfcInit ret:0
+     ```
+   - `houji` 通过 `/product/etc/cust_features/device_features.xml` 里的
+     `<float name="nfc_mitouch_version">1</float>` 与 `<bool name="mishare_support_tapshare">true</bool>`
+     间接让该 vendor 属性就绪；`alioth` 的 `device_features` 里没有这两项 → 属性为空 → 判定"不支持" → 入口隐藏。
+4. **归因结论**：逐个增删属性验证后，决定入口显示的**唯一必需属性**是 `ro.vendor.nfc.mitouch=1`。
+   - `nfc_mitouch_version`（system 属性）单独设置**不能**让入口出现——这是早期的误判，因为在同一会话内服务内存有缓存，干扰了归因。**必须在干净重启后验证**。
+   - `nfc.mitouch.share.enable` / `nfc.mitouch.target.type` / `ro.vendor.nfc.mitouch.tag` / `ro.vendor.nfc.mitouch.version` 均非必需。
+   - 由于 `ro.` 前缀属性无法用普通 `resetprop` 新建，须用 `resetprop -n` 绕过 property service。
+
+本模块因此在开机早期（`post-fs-data`，早于 `mi_connect_service` 启动）用 Magisk `resetprop -n` 注入 `ro.vendor.nfc.mitouch=1`，并在 `service.sh` 中兜底重申；首次安装后自动把开关置为开启（之后尊重用户手动设置）。
 
 **不修改 `/system` / `/vendor` / `/product` 任何文件**（这些分区在 alioth 上是 erofs 只读，也无法 remount），只操作运行时属性表与 `settings`，卸载并重启即可完全还原。
 
@@ -44,7 +59,7 @@
 3. 打开 **设置 → 更多连接 → 设备互联 → 小米互传**，确认出现「贴贴分享」。
 
 > 前置条件：设备已 root 并安装 Magisk（提供 `resetprop`）。已验证环境：Magisk `0972f67d-alpha`。
-> 适用机型：以 Redmi K40 / `alioth` 为代表、缺 `nfc_mitouch_version` 的 HyperOS 机型。
+> 适用机型：以 Redmi K40 / `alioth` 为代表、缺 `ro.vendor.nfc.mitouch` 的 HyperOS 机型。
 > 其它机型如已有该入口，无需安装。
 
 ## 开关行为
@@ -55,15 +70,20 @@
 
 ## 卸载
 
-在管理器中禁用/移除模块并重启。`uninstall.sh` 会删除 `nfc_mitouch_version` 属性与 `mishare_near_share` 设置，恢复原状。
+在管理器中禁用/移除模块并重启。`uninstall.sh` 会删除 `ro.vendor.nfc.mitouch` 属性与 `mishare_near_share` 设置，恢复原状。
 
 ## 故障排查
 
-- **入口仍不出现**：确认模块已启用且 `post-fs-data.sh` 执行成功：
+- **入口仍不出现**：确认模块已启用且 `post-fs-data.sh` 执行成功。注意 `ro.vendor.*` 属性普通 shell 因 SELinux 读不到，需 root 上下文或看 kmsg：
   ```sh
-  adb shell getprop nfc_mitouch_version   # 应为 1
+  adb shell 'su -c "getprop ro.vendor.nfc.mitouch"'   # 应为 1
+  adb shell 'su -c "dmesg | grep mishare_nfc_touch"'  # 应有 set ro.vendor.nfc.mitouch=1
   ```
-  若为空，手动测试：`adb shell 'su -c "resetprop nfc_mitouch_version 1; am force-stop com.android.nfc; am force-stop com.miui.mishare.connectivity"'` 后重开设置页。
+  也可看判定日志确认为 true：
+  ```sh
+  adb logcat -d | grep lyra-NfcHelperTag   # 应见 MiNfcAdapter init suc / submitNfcInit ret:0
+  ```
+  手动测试：`adb shell 'su -c "resetprop -n ro.vendor.nfc.mitouch 1; am force-stop com.xiaomi.mi_connect_service; am force-stop com.miui.mishare.connectivity"'` 后重开设置页。
 - **开关是关的**：进入「贴贴分享」二级页手动打开；或删除 `.mishare_touch_initialized` 重启让它重新置 1。
 - **更新检测不到**：确认 `module.prop` 里的 `updateJson` URL 可访问，且仓库 `update.json` 存在。
 

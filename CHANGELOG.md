@@ -2,6 +2,21 @@
 
 本文件记录所有重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [v1.1.0] - 2026-12-20
+
+### 修复（重要：根因修正）
+- **修正门控属性**：经干净重启 + logcat 判定日志归因，确认决定「贴贴分享」入口显示的唯一必需属性是 **`ro.vendor.nfc.mitouch=1`**，而非 v1.0.0 认为的 system 属性 `nfc_mitouch_version`。
+  - 判定方为 `com.xiaomi.mi_connect_service` 的 `lyra-NfcHelper`；缺失时日志为 `current device support tapshare: false` / `MiNfcAdapter is not supported` / `submitNfcInit ret:3501001`，注入后变为 `MiNfcAdapter init suc` / `submitNfcInit ret:0`。
+  - v1.0.0 的归因受同会话服务内存缓存干扰，重启后入口会消失；本版本在**重启后纯净状态**下验证入口稳定出现且开关为「已开启」。
+- `post-fs-data.sh` / `service.sh`：改用 `resetprop -n ro.vendor.nfc.mitouch 1`（`ro.` 属性须 `-n` 绕过 property service）。
+- `uninstall.sh`：改用 `resetprop -n -d ro.vendor.nfc.mitouch` 删除门控属性。
+- `service.sh`：将首次开启开关的延时调整到 boot_completed 之后 5 秒，确保属性判定已生效、`mishare_near_share=1` 不会被守护服务回写。
+- 更新 `README.md`、`module.prop` 描述中的属性名与原理说明，补充判定日志与"干净重启后验证"的归因提示。
+
+### 验证
+- alioth（`38858e08`，HyperOS 4.0 / Android 17、Magisk `0972f67d-alpha`）：清空所有注入属性后重装本版本并重启——
+  `ro.vendor.nfc.mitouch=1` 由 post-fs-data 自动注入（kmsg 有记录），`mishare_near_share=1` 由 service.sh 自动开启，设置页「贴贴分享」入口与"已开启"状态稳定出现。
+
 ## [v1.0.0] - 2026-12-20
 
 ### 新增
@@ -14,13 +29,10 @@
 - `scripts/build_module.py`：从 `VERSION` 构建 zip（保留 .sh 可执行位、生成 SHA256SUMS）。
 - `.github/workflows/build-release.yml`：tag 推送/手动触发自动构建、发版、刷新 `update.json`。
 
-### 说明
-- 根因经实测确认：入口显示的唯一门控是 system 属性 `nfc_mitouch_version`，与小米互传/NFC 版本无关；`nfc.mitouch.share.enable`、`nfc.mitouch.target.type` 非必需。
-- 适用：Redmi K40 / `alioth`（`M2012K11AC`）等缺少该 feature 的 HyperOS 机型；已验证于 HyperOS 4.0 / Android 17、Magisk `0972f67d-alpha`。
-
-## [未发布] - 构建修复
-
-### 修复
+### 构建修复（同日）
 - `build_module.py`：ZIP 条目显式使用 Unix 属性（`create_system=3`），避免 Windows 下 DOS 属性导致 Magisk 解压器跳过脚本。
 - `customize.sh`：显式为 `post-fs-data.sh` / `service.sh` / `uninstall.sh` 设置 0755 可执行位。
-- 已在 alioth 实测：刷入后重启，模块自动激活，`nfc_mitouch_version=1`、`mishare_near_share=1`。
+- 已验证：刷入后重启模块自动激活（注：v1.0.0 的门控属性选择后被证明有误，见 v1.1.0）。
+
+### 说明
+- 适用：Redmi K40 / `alioth`（`M2012K11AC`）等缺少该 feature 的 HyperOS 机型；已验证于 HyperOS 4.0 / Android 17、Magisk `0972f67d-alpha`。

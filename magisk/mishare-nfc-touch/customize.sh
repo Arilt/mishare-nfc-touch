@@ -5,7 +5,7 @@
 
 ui_print ""
 ui_print "- MiShare NFC Touch Share Enabler"
-ui_print "- 原理: 注入 nfc_mitouch_version=1 恢复「贴贴分享」入口"
+ui_print "- 原理: 注入 ro.vendor.nfc.mitouch=1，让 mi_connect_service 判定支持贴贴分享"
 ui_print "- 不修改 /system /vendor /product 任何文件"
 ui_print "- 重启后生效"
 
