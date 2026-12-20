@@ -2,6 +2,22 @@
 
 本文件记录所有重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [v1.3.0] - 2026-12-20
+
+### 修复（关键：系统分享面板「碰一碰」卡片 / 提示窗与发送状态/动画）
+- 现象：v1.2.1 已能显示设置页入口、接收方也能收到碰一碰文件，但**本机主动发送**时系统分享面板不出现「碰一碰」卡片、无发送提示窗/动画，贴到对端也无法发起。
+- 根因：存在**第三层门控**——cust 特性 `mishare_support_tapshare`。`ChooserActivityStubImpl.setTapSharePreviewUi` 与 `MiShareConnectivity` 调用 `HyperOSCustFeatureResolve.getBoolean("mishare_support_tapshare", false)`，其数据来自 `/mi_ext/product/etc/cust_features/device_features.xml`；alioth 的 ROM 缺失该目录，默认值为 false，因此卡片/提示窗/`TapShareTipWindowHelper` 全部不触发。
+- 修复：模块新增 `cust_features/device_features.xml`（`<bool name="mishare_support_tapshare">true</bool>`），`post-fs-data.sh` 用 overlayfs 把它合并进只读的 `/mi_ext/product`：
+  - lowerdir 为 `/mi_ext/product` 的 bind 视图，原有 `permissions` / `precust_theme` / `security` 等内容完整保留；upperdir 只新增该 xml；
+  - 状态目录固定在 `/data/adb/mishare_nfc_touch_state`（不放模块目录，避免模块升级清空 upperdir）；
+  - 必须 `chcon -R u:object_r:system_file:s0` 该状态目录，否则 upperdir 默认 `adb_data_file` 会被 `system_server` 读成 avc denied，`device_features.xml` 等同于不存在；
+  - ROM 已自带该文件时自动跳过，不介入；
+  - `uninstall.sh` 懒卸载 overlay 并清理状态目录。
+- **与 NFC APK 版本无关**（实测结论）：v16/v17 均能成功发送。v16 下 `IMiNfcAdapter.startMtaIntent/cancelMtaIntent` 会抛 `AbstractMethodError` 并使 `com.android.nfc` 崩溃重启，但 lyra 侧 `startWaitTransmit` 重试会把状态机拉起并完成传输（耗时约 10~13 秒，依赖重试时序）。因此本模块**不内置、不替换任何小米 APK**，也不要求改动 ZygiskNext 排除列表策略。
+- 验证（alioth `38858e08`，HyperOS 4.0 / Android 17）：
+  - `denylist_enforce=2`（ZygiskNext 原配置）、系统 NFC 为 v16 的干净环境下，贴贴分享发送成功：
+    `isDeviceSupportTapShare: true` → `MiShareConnectivity: is device support tap share: true` → `start activity for tapshare!` → `TapShareTipWindowHelper: showTipsWindow!` → `NfcMiTouchUtils: setTargetType to 5 → STATE_ON, mitouch_prop:true` → `onDeviceFound 哈基Mi 14` → `send_success / isOneHop=true / notifySdkSendResult: 0`。
+
 ## [v1.2.1] - 2026-12-20
 
 ### 修复（重要：sepolicy 规则在部分 Magisk 上不自动加载 → 重启失效）

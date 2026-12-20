@@ -7,6 +7,7 @@
 1. 在 Magisk / KernelSU / APatch 管理器中安装本模块的 zip（`mishare-nfc-touch.zip`）。
 2. 重启设备。
 3. 打开 **设置 → 更多连接 → 设备互联 → 小米互传**，确认出现「贴贴分享」。
+4. 在图库等应用点系统分享，确认分享面板出现「碰一碰」卡片；点卡片并贴近对端即可发送。
 
 前置条件与适用范围：
 
@@ -22,7 +23,13 @@
 
 ## 卸载
 
-在管理器中禁用/移除模块并重启。`uninstall.sh` 会用 `resetprop -n -d` 删除 `ro.vendor.nfc.mitouch` 属性，并删除 `mishare_near_share` 设置，恢复原状。
+在管理器中禁用/移除模块并重启。`uninstall.sh` 会用 `resetprop -n -d` 删除 `ro.vendor.nfc.mitouch` 属性、删除 `mishare_near_share` 设置、懒卸载 cust 特性 overlay 并清理状态目录 `/data/adb/mishare_nfc_touch_state`，重启后恢复原状。
+
+## 关于 NFC APK 版本（v1.3.0 说明）
+
+- 模块**不内置、不替换**任何厂商 APK，也不要求关闭 ZygiskNext 的排除列表 / 白名单隐藏策略；`denylist_enforce` 保持你原本的配置即可。
+- 系统 NFC 为 v16 的机型（如 alioth 原厂）也能成功发送：日志里可能出现 `AbstractMethodError: startMtaIntent(int)` 及 `com.android.nfc` 重启，属于已知现象，lyra 侧会通过 `startWaitTransmit` 重试把流程接上，发送通常需要 10~13 秒，请耐心等待提示窗出现并保持贴近。
+- 若系统 NFC 为 v17（或自备并已通过其他模块覆盖），则不再出现该报错、不崩 NFC 进程，发送约 2 秒完成。这属于可选优化，与本模块无关。
 
 ## 故障排查
 
@@ -48,6 +55,25 @@ adb shell 'su -c "resetprop -n ro.vendor.nfc.mitouch 1; am force-stop com.xiaomi
 ```
 
 执行后重开设置页。
+
+### 分享面板没有「碰一碰」卡片 / 没有提示窗
+
+确认 cust 特性 overlay 已挂载并生效：
+
+```sh
+adb shell 'su -c "cat /mi_ext/product/etc/cust_features/device_features.xml"'   # 应含 mishare_support_tapshare=true
+adb shell 'su -c "ls -laZ /mi_ext/product/etc/cust_features/"'                  # 标签应为 system_file
+adb shell 'su -c "dmesg | grep mishare_nfc_touch"'                               # 应有 cust feature overlay mounted
+adb logcat -d | grep -E "isDeviceSupportTapShare|is device support tap share"    # 应为 true
+```
+
+若日志为 `false` 且 `dmesg` 里出现 `avc: denied { search }`（`tcontext=adb_data_file`），说明状态目录的 SELinux 标签未修正，可手动执行
+`adb shell 'su -c "chcon -R u:object_r:system_file:s0 /data/adb/mishare_nfc_touch_state"'` 后重启。
+若 `post-fs-data.sh` 日志显示 `cust feature already present, skip overlay`，说明 ROM 已自带该文件，无需本模块介入。
+
+### 发送时等待较久 / 日志里有 AbstractMethodError
+
+见上文「关于 NFC APK 版本」：v16 下属已知现象，等待约 10~13 秒即可完成；不表示模块失效。
 
 ### 开关是关的
 

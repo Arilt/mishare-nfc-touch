@@ -12,4 +12,10 @@ fi
 # 贴贴分享开关还原为默认关闭（首次安装时本模块置为 1）
 settings delete system mishare_near_share 2>/dev/null
 
+# 解除 cust 特性 overlay（v1.3.0）并清理状态目录；重启后彻底恢复原样
+# 用 lazy umount：避免卸载瞬间打断正在读该目录的进程
+umount -l /mi_ext/product 2>/dev/null
+umount -l /data/adb/mishare_nfc_touch_state/lower 2>/dev/null
+rm -rf /data/adb/mishare_nfc_touch_state 2>/dev/null
+
 exit 0

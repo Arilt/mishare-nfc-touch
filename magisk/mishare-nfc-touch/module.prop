@@ -1,7 +1,7 @@
 id=mishare_nfc_touch
 name=MiShare NFC Touch Share Enabler
-version=v1.2.1
-versionCode=10201
+version=v1.3.0
+versionCode=10300
 author=Arilt
-description=为缺少 NFC 贴贴分享能力的机型（如 Redmi K40 / alioth）补齐双层门控：resetprop 注入 ro.vendor.nfc.mitouch=1 + sepolicy 放行 nfc 域读取，既恢复「小米互传 → 贴贴分享」入口，也打通碰一碰互传（不再跳 404 网页）。不改任何系统分区文件，卸载重启即可还原。
+description=为缺少 NFC 贴贴分享能力的机型（如 Redmi K40 / alioth）补齐三层门控：resetprop 注入 ro.vendor.nfc.mitouch=1 + sepolicy 放行 nfc 域读取 + overlay 注入 cust 特性 mishare_support_tapshare=true，恢复「贴贴分享」入口、系统分享面板「碰一碰」卡片与碰一碰互传。不改任何系统分区真实文件，卸载重启即可还原。
 updateJson=https://raw.githubusercontent.com/Arilt/mishare-nfc-touch/main/update.json

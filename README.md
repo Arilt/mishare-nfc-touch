@@ -16,9 +16,10 @@
 ## 主要功能
 
 - ✅ 恢复「设备互联 → 小米互传 → 贴贴分享」入口及二级设置页
+- ✅ 恢复系统分享面板「碰一碰」卡片与贴贴提示窗，打通双向碰一碰互传（不再跳 404 网页）
 - ✅ 首次安装自动开启贴贴分享开关，之后不再覆盖用户选择
 - ✅ 支持在 Magisk / KernelSU / APatch 管理器内自动检测 GitHub 更新
-- ✅ 仅运行时属性，不改系统分区，卸载干净
+- ✅ 仅运行时属性 + sepolicy + 开机 overlay，不改任何系统分区真实文件，卸载干净；不内置、不替换任何厂商 APK
 
 ## 使用方法
 
@@ -34,7 +35,9 @@
 mishare-nfc-touch/
 ├── magisk/mishare-nfc-touch/   # 模块源码（刷入内容）
 │   ├── module.prop
-│   ├── post-fs-data.sh          # 开机早期注入门控属性
+│   ├── post-fs-data.sh          # 开机早期：门控属性 + sepolicy + cust 特性 overlay
+│   ├── cust_features/           # device_features.xml（mishare_support_tapshare=true）
+│   ├── sepolicy.rule            # 放行 nfc 域读取 vendor_default_prop
 │   ├── service.sh               # 兜底重申 + 首次开启开关
 │   ├── customize.sh             # 安装提示/权限
 │   └── uninstall.sh             # 卸载还原
