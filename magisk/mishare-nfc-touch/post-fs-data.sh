@@ -30,4 +30,26 @@ fi
 $RP -n ro.vendor.nfc.mitouch 1 2>/dev/null
 echo "mishare_nfc_touch: set ro.vendor.nfc.mitouch=1 (post-fs-data)" > /dev/kmsg 2>/dev/null
 
+# sepolicy 放行（关键，双保险）：
+# 标准 Magisk 会在早期自动加载模块根目录的 sepolicy.rule，但部分 fork
+# （实测本机 0972f67d-alpha）不会加载，导致 nfc 域仍无权读 vendor_default_prop，
+# 碰一碰退化为普通 NDEF URI（接收端浏览器打开 404）。
+# 这里在 com.android.nfc 启动之前主动应用同一条规则，确保所有版本都生效。
+# 与 sepolicy.rule 是同一条规则，重复 apply 幂等无害。
+if command -v magiskpolicy >/dev/null 2>&1; then
+    MP="magiskpolicy"
+elif [ -x /data/adb/magisk/magiskpolicy ]; then
+    MP="/data/adb/magisk/magiskpolicy"
+elif [ -n "${MAGISKTMP:-}" ] && [ -x "$MAGISKTMP/magiskpolicy" ]; then
+    MP="$MAGISKTMP/magiskpolicy"
+else
+    MP=""
+fi
+if [ -n "$MP" ]; then
+    $MP --live "allow nfc vendor_default_prop file { read getattr map open }" 2>/dev/null
+    echo "mishare_nfc_touch: applied sepolicy rule via $MP (post-fs-data)" > /dev/kmsg 2>/dev/null
+else
+    echo "mishare_nfc_touch: magiskpolicy not found, relying on sepolicy.rule" > /dev/kmsg 2>/dev/null
+fi
+
 exit 0

@@ -87,7 +87,7 @@ adb logcat -d | grep -iE "mitouch_prop|mitouch_support_prop|Access denied findin
 ## 本模块的做法
 
 1. **属性注入**：开机早期（`post-fs-data`，早于 `mi_connect_service` / `com.android.nfc` 启动）用 Magisk `resetprop -n` 注入 `ro.vendor.nfc.mitouch=1`，`service.sh` 兜底重申。
-2. **sepolicy 放行**（v1.2.0 新增）：模块内 `sepolicy.rule` 写入 `allow nfc vendor_default_prop file { read getattr map open }`，由 Magisk 在开机早期注入 sepolicy，使 NFC HAL 能读到门控属性——这一步让碰一碰真正打通，无需手动重启 NFC。
+2. **sepolicy 放行**（v1.2.0 新增，v1.2.1 加固）：模块内 `sepolicy.rule` 写入 `allow nfc vendor_default_prop file { read getattr map open }`，由 Magisk 在开机早期注入 sepolicy，使 NFC HAL 能读到门控属性——这一步让碰一碰真正打通，无需手动重启 NFC。注意：部分 Magisk fork（实测 `0972f67d-alpha`）**不会自动加载** `sepolicy.rule`，故 `post-fs-data.sh` 会主动 `magiskpolicy --live` 应用同一规则（幂等），保证所有版本开机即生效。
 3. **开关状态**：`service.sh` 首次安装后置 `mishare_near_share=1`（之后尊重用户手动设置），触发 `NfcMiTouchUtils` 状态机进入 mitouch 模式。
 
 **不修改 `/system` / `/vendor` / `/product` 任何文件**（这些分区在 alioth 上是 erofs 只读，也无法 remount），只操作运行时属性表、`settings` 与 sepolicy 规则，卸载并重启即可完全还原。

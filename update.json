@@ -1,6 +1,6 @@
 {
-  "version": "v1.2.0",
-  "versionCode": 10200,
+  "version": "v1.2.1",
+  "versionCode": 10201,
   "zipUrl": "https://github.com/Arilt/mishare-nfc-touch/releases/latest/download/mishare-nfc-touch.zip",
   "changelog": "https://raw.githubusercontent.com/Arilt/mishare-nfc-touch/main/CHANGELOG.md"
 }

@@ -2,6 +2,18 @@
 
 本文件记录所有重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [v1.2.1] - 2026-12-20
+
+### 修复（重要：sepolicy 规则在部分 Magisk 上不自动加载 → 重启失效）
+- 现象：v1.2.0 刷入后重启失效——`sepolicy.rule` 文件在模块目录且内容正确，但 `magiskpolicy --print-rules` 查不到规则，`mitouch_support_prop:0` / `mitouch_prop:false` 照旧。
+- 根因：本机 Magisk（`0972f67d-alpha`）开机时**不会自动应用**模块的 `sepolicy.rule`；手动 `magiskpolicy --live` 加同一规则则立即生效。标准 Magisk 的自动加载行为在此 fork 不可依赖。
+- 修复：`post-fs-data.sh` 在 `com.android.nfc` 启动前**主动调用 `magiskpolicy --live`** 应用同一条规则（`allow nfc vendor_default_prop file { read getattr map open }`），路径依次回退 `magiskpolicy`（PATH）→ `/data/adb/magisk/magiskpolicy` → `$MAGISKTMP/magiskpolicy`。`sepolicy.rule` 保留（标准 Magisk 仍会自动加载，重复 apply 幂等）。
+- 验证（alioth `38858e08`，干净重启后）：
+  - `magiskpolicy --print-rules` 开机即含 `allow nfc vendor_default_prop file { read getattr map open }`；
+  - `mitouch_support_prop:1` 稳定可读，`NfcMiTouchUtils` 走 `setTargetType` → `enableMitouchConfig` → `STATE_ON`，`mitouch_prop:true`；
+  - 实机碰一碰传输成功：reader T4T 读到对端 URL → `notifyTransmitDone peerType:mi` → `miOneHopShare` 通道建立、文件传输完成；
+  - 观察到的干扰项（非本模块问题）：`AbstractMethodError: IMiNfcAdapter.startMtaIntent(int)`（NFC APK v16 未实现 v17 接口）会让 `com.android.nfc` 崩溃重启一次，但最终状态仍为 `STATE_ON`，不影响传输。
+
 ## [v1.2.0] - 2026-12-20
 
 ### 修复（重要：打通实际碰一碰传输）
