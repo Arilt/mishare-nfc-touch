@@ -6,6 +6,13 @@
 > [Xiaomi HyperConnect ab0018](https://hyperos.mi.com/continuity/abilities/ab0018)。
 > 本模块不编译任何功能代码，只补上决定入口是否显示的 feature 属性。
 
+> [!IMPORTANT]
+> **免责声明**：本模块仅供你在**自己合法拥有、且已 root 的设备**上使用，用于恢复厂商在本机隐藏的功能入口。
+> 它不是小米官方产品，与小米/Xiaomi/HyperOS 无任何隶属或背书关系；商标仅用于描述兼容性。
+> 使用本模块可能导致保修失效，并存在因设备差异带来的不确定风险，请自行备份数据并谨慎使用。
+> 本模块**不联网、不收集或上传任何数据、不绕过任何服务端鉴权**。作者不对任何直接或间接损失负责。
+> 详见 [法律与合规说明](docs/legal.md) 与 [LICENSE](LICENSE)。
+
 ## 主要功能
 
 - ✅ 恢复「设备互联 → 小米互传 → 贴贴分享」入口及二级设置页
@@ -47,6 +54,7 @@ mishare-nfc-touch/
 - [使用说明](docs/usage.md) — 安装、开关行为、卸载、故障排查
 - [自动更新机制](docs/updates.md) — update.json 与管理器更新检测
 - [构建与发版](docs/build.md) — 本地构建、GitHub Actions、发版流程
+- [法律与合规说明](docs/legal.md) — 使用边界、合规判定、商标与许可证
 
 ## 发布
 
