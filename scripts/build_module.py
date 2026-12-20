@@ -14,7 +14,6 @@ import argparse
 import hashlib
 import re
 import shutil
-import stat
 import tempfile
 from pathlib import Path
 
@@ -27,14 +26,6 @@ def version_code(version: str) -> int:
     while len(parts) < 3:
         parts.append(0)
     return parts[0] * 10000 + parts[1] * 100 + parts[2]
-
-
-def external_attr(path: Path) -> int:
-    """ZIP external attrs: unix mode, executable bit for .sh / files with x bit."""
-    mode = 0o100644
-    if path.suffix == ".sh" or path.stat().st_mode & stat.S_IXUSR:
-        mode = 0o100755
-    return mode << 16
 
 
 def build(version: str, out: Path) -> Path:
@@ -58,14 +49,20 @@ def build(version: str, out: Path) -> Path:
         stable = out / "mishare-nfc-touch.zip"
 
         import zipfile
+        # Magisk's own unzip requires Unix-mode ZIP entries (create_system=3);
+        # Windows zipfile.write() marks entries as DOS (create_system=0), which
+        # causes scripts to be skipped. Build ZipInfo explicitly with Unix attrs.
         for target in (vzip, stable):
             with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
                 for f in sorted(staged.rglob("*")):
-                    if f.is_file():
-                        zi = zipfile.ZipInfo(f.relative_to(staged).as_posix())
-                        zi.external_attr = external_attr(f)
-                        zi.compress_type = zipfile.ZIP_DEFLATED
-                        zf.writestr(zi, f.read_bytes())
+                    if not f.is_file():
+                        continue
+                    arc = f.relative_to(staged).as_posix()
+                    zi = zipfile.ZipInfo(arc)
+                    zi.create_system = 3  # Unix — required by Magisk unzip
+                    zi.external_attr = (0o100755 if f.suffix == ".sh" else 0o100644) << 16
+                    zi.compress_type = zipfile.ZIP_DEFLATED
+                    zf.writestr(zi, f.read_bytes())
 
     # SHA256SUMS for both artifacts
     lines = []

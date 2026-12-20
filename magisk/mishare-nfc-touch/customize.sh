@@ -9,5 +9,9 @@ ui_print "- 原理: 注入 nfc_mitouch_version=1 恢复「贴贴分享」入口"
 ui_print "- 不修改 /system /vendor /product 任何文件"
 ui_print "- 重启后生效"
 
-# 确保脚本可执行（某些刷入方式会丢失执行位）
+# 目录与普通文件权限
 set_perm_recursive "$MODPATH" 0 0 0755 0644 2>/dev/null || true
+# Magisk 直接执行这些脚本，必须有可执行位（zip 解压常丢失）
+for s in post-fs-data.sh service.sh uninstall.sh; do
+    [ -f "$MODPATH/$s" ] && set_perm "$MODPATH/$s" 0 0 0755 2>/dev/null
+done
