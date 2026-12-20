@@ -1,0 +1,10 @@
+# Shell 脚本必须是 LF 行尾，否则 Android /system/bin/sh 会报 $'\r': command not found
+*.sh text eol=lf
+# 其余文本文件也统一 LF，避免 CI（Linux）与本地（Windows）换行差异
+*.py text eol=lf
+*.prop text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+VERSION text eol=lf
+LICENSE text eol=lf
