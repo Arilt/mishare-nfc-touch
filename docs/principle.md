@@ -52,8 +52,42 @@ adb logcat -d | grep lyra-NfcHelperTag
 
 > **教训**：属性/feature 归因必须在干净重启后验证，同会话内的缓存会得出错误结论。
 
+## 双层门控：为什么 v1.1.0「有入口但碰一碰跳 404」
+
+v1.1.0 注入属性后，设置页入口出现了，但碰一碰仍退化为普通 NDEF URI，接收端用浏览器打开 `g.hyperconnect.mi.com/...` 得到 404。原因是一个属性被两个消费方读取，而两者权限不同：
+
+| 门控层 | 消费方 | SELinux 域 | 读 `ro.vendor.nfc.mitouch` |
+|---|---|---|---|
+| ① 入口显示 | `com.xiaomi.mi_connect_service`（lyra-NfcHelper） | `system_app` | 可读 → 入口显示 ✅ |
+| ② 碰一碰传输 | `com.android.nfc` 内的 `libsn100nfc-nci.so`（`is_mitouch_supported`） | `u:r:nfc:s0` | **无权读** → 退化 ❌ |
+
+关键在属性的 SELinux context：property_contexts 中 `ro.vendor.nfc.` 声明为 `vendor_nfc_mi_prop`，但 `resetprop` 是绕过 property service 直接写属性表的，无法套用该 context，被标记为 `vendor_default_prop`。而系统原生 sepolicy 只放行 nfc 域读 `nfc_prop`，于是 NFC HAL 判定失败：
+
+```text
+# 未放行时（v1.1.0）
+W/libc       : Access denied finding property "ro.vendor.nfc.mitouch"
+I/libnfc_nci : ret:5, mitouch_prop:false          # 不写小米专有 NDEF 记录 → 浏览器 404
+
+# 放行 sepolicy + 重启 NFC 后（v1.2.0）
+I/libnfc_nci : ret:1, mitouch_support_prop:1
+I/libnfc_nci : ret:4, mitouch_prop:true           # 写入小米专有记录 → 触发碰一碰互传
+D/NfcMiTouchUtils: setTargetType to 1
+D/NfcMiTouchUtils: enableMitouchConfig
+D/NfcMiTouchUtils: send state:STATE_ON to mi connect service
+```
+
+判定通过后，`NfcMiTouchUtils` 状态机会自行完成 `enableMitouchConfig`（写 `nfc.mitouch.share.enable` / `target.type`、更新 hyperconnect oneHop 接收 URL），无需本模块手动设置——后者反而会被其 `disableMitouchConfig` 回写覆盖。
+
+诊断命令：
+
+```sh
+adb logcat -d | grep -iE "mitouch_prop|mitouch_support_prop|Access denied finding property.*mitouch|NfcMiTouchUtils"
+```
+
 ## 本模块的做法
 
-在开机早期（`post-fs-data`，早于 `mi_connect_service` 启动）用 Magisk `resetprop -n` 注入 `ro.vendor.nfc.mitouch=1`，并在 `service.sh` 中兜底重申；首次安装后自动把开关置为开启（之后尊重用户手动设置）。
+1. **属性注入**：开机早期（`post-fs-data`，早于 `mi_connect_service` / `com.android.nfc` 启动）用 Magisk `resetprop -n` 注入 `ro.vendor.nfc.mitouch=1`，`service.sh` 兜底重申。
+2. **sepolicy 放行**（v1.2.0 新增）：模块内 `sepolicy.rule` 写入 `allow nfc vendor_default_prop file { read getattr map open }`，由 Magisk 在开机早期注入 sepolicy，使 NFC HAL 能读到门控属性——这一步让碰一碰真正打通，无需手动重启 NFC。
+3. **开关状态**：`service.sh` 首次安装后置 `mishare_near_share=1`（之后尊重用户手动设置），触发 `NfcMiTouchUtils` 状态机进入 mitouch 模式。
 
-**不修改 `/system` / `/vendor` / `/product` 任何文件**（这些分区在 alioth 上是 erofs 只读，也无法 remount），只操作运行时属性表与 `settings`，卸载并重启即可完全还原。
+**不修改 `/system` / `/vendor` / `/product` 任何文件**（这些分区在 alioth 上是 erofs 只读，也无法 remount），只操作运行时属性表、`settings` 与 sepolicy 规则，卸载并重启即可完全还原。

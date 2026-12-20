@@ -2,6 +2,21 @@
 
 本文件记录所有重要变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [v1.2.0] - 2026-12-20
+
+### 修复（重要：打通实际碰一碰传输）
+- v1.1.0 只解决了「入口显示」，**碰一碰传输仍是普通 NDEF URI**，接收端用浏览器打开一个 404 网页。根因是**双层门控**：入口层（`mi_connect_service`，system_app）能读到 `ro.vendor.nfc.mitouch`，但传输层（`com.android.nfc`，`u:r:nfc:s0`）读不到。
+- **新增 `sepolicy.rule`**：放行 `allow nfc vendor_default_prop file { read getattr map open }`。`resetprop` 注入的 `ro.vendor.nfc.mitouch` 会被标记为 `vendor_default_prop`（而非 property_contexts 声明的 `vendor_nfc_mi_prop`），NFC 域默认无权读取，导致 HAL 日志 `Access denied finding property "ro.vendor.nfc.mitouch"` + `mitouch_prop:false`；放行后判定翻转为 `mitouch_support_prop:1` + `mitouch_prop:true`。
+- 修正归因：`nfc.mitouch.share.enable` / `nfc.mitouch.target.type` 不手动注入——它们由 `NfcMiTouchUtils` 状态机在开关打开时自行 `enableMitouchConfig`，手动写入会被其 `disableMitouchConfig` 回写覆盖。`service.sh` 只负责首次置 `mishare_near_share=1`，之后尊重用户开关。
+
+### 验证
+- alioth（`38858e08`）：临时 `magiskpolicy --live` 加入该规则并重启 NFC 后——
+  - libnfc_nci 判定由 `ret:5, mitouch_prop:false` 翻转为 `ret:4, mitouch_prop:true` / `ret:1, mitouch_support_prop:1`；
+  - `NfcMiTouchUtils` 走完 `setTargetType` → `enableMitouchConfig` → `STATE_ON` → `send state:STATE_ON to mi connect service`；
+  - 接管日志出现 `miOneHopShare` 通道建立、`OnHopReceiverLogic onUserConfirm accept=true`，文件 `IMG_20261220_162353.jpg`（2.2 MB）完整接收落盘。
+  - 对照原生支持机型 houji（`10.0.0.134:33491`）成功链路，判定与状态机行为一致。
+- 本版本将该规则固化为 `sepolicy.rule`，开机早期由 Magisk 应用，**无需再手动重启 NFC**。
+
 ## [v1.1.0] - 2026-12-20
 
 ### 修复（重要：根因修正）

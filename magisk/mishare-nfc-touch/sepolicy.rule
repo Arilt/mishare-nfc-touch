@@ -1,0 +1,12 @@
+# Allow the NFC process (u:r:nfc:s0) to read the vendor property that
+# resetprop injects. resetprop tags new ro.vendor.* properties as
+# vendor_default_prop (it bypasses the property service, so the correct
+# vendor_nfc_mi_prop context is never applied). Without this rule the NFC HAL
+# logs "Access denied finding property ro.vendor.nfc.mitouch" and reports
+# mitouch_support_prop:false, so tap-to-share falls back to a plain NDEF URI
+# (browser opens a 404 page) even though the settings entry is visible.
+#
+# Verified on alioth / HyperOS 4.0: with this rule alone, after an NFC service
+# restart the log flips to mitouch_support_prop:1 + mitouch_prop:true and a
+# real one-hop file transfer completes.
+allow nfc vendor_default_prop file { read getattr map open }

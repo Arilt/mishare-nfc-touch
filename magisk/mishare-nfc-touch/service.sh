@@ -2,8 +2,12 @@
 # MiShare NFC Touch Share Enabler — late_start 服务脚本
 # 作用：
 #   1) 兜底重申 ro.vendor.nfc.mitouch=1（个别 ROM 会在 post-fs-data 之后重置属性）
-#   2) 首次安装后把「贴贴分享」开关置为开启，与原生支持机型一致；
+#   2) 首次安装后把「贴贴分享」相关开关置为开启，与原生支持机型一致；
 #      用标记文件保证只在首次生效，之后完全尊重用户在设置里的手动开关。
+# 说明：真正的「碰一碰传输」门控由 post-fs-data 的属性注入 + sepolicy.rule 放行共同
+#       决定；本脚本只负责开关状态，不直接设置 nfc.mitouch.share.enable/target.type
+#       ——这两个属性由 NfcMiTouchUtils 状态机在开关打开时自行 enableMitouchConfig，
+#       手动写入反而会被其 disableMitouchConfig 回写覆盖。
 
 MODDIR=${0%/*}
 

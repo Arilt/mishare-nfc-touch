@@ -1,9 +1,12 @@
 #!/system/bin/sh
 # MiShare NFC Touch Share Enabler
-# post-fs-data 阶段：在 com.xiaomi.mi_connect_service 等系统服务启动之前注入
-# ro.vendor.nfc.mitouch=1，让 mi_connect_service 的 lyra-NfcHelper 判定
-# 「MiNfcAdapter init suc / submitNfcInit ret:0」，从而在「小米互传」设置页显示
-# 「贴贴分享」入口。只改运行时属性表，不修改 /system、/vendor、/product 任何分区文件。
+# post-fs-data 阶段：在 com.xiaomi.mi_connect_service 与 com.android.nfc 启动之前注入
+# ro.vendor.nfc.mitouch=1。这一属性有「双层门控」：
+#   1) mi_connect_service (system_app) 读它 → 决定「小米互传」页是否显示「贴贴分享」入口；
+#   2) com.android.nfc 里的 libnfc_nci (is_mitouch_supported) 读它 → 决定碰一碰时
+#      是否写入小米专有的 NDEF external-type 记录（否则退化为普通 URL → 浏览器 404）。
+# 第 2 层能否读到，依赖同目录 sepolicy.rule 放行 nfc 域读取 vendor_default_prop。
+# 只改运行时属性表，不修改 /system、/vendor、/product 任何分区文件。
 
 MODDIR=${0%/*}
 
@@ -20,8 +23,9 @@ else
 fi
 
 # 决定性门控：ro.vendor.nfc.mitouch
-# 经归因验证（alioth / HyperOS 4.0）：这是 mi_connect_service 判定 tap-share 支持的
-# 唯一必需属性。用 resetprop -n 绕过 property service，才能新建 ro. 前缀属性。
+# 用 resetprop -n 绕过 property service，才能新建 ro. 前缀属性。
+# resetprop 会把该属性标记为 vendor_default_prop context（而非 property_contexts
+# 中声明的 vendor_nfc_mi_prop），因此必须有 sepolicy.rule 放行，nfc 域才能读到。
 # 幂等：读取受 SELinux 限制（shell 上下文读不到 ro.vendor.*），因此无条件写入。
 $RP -n ro.vendor.nfc.mitouch 1 2>/dev/null
 echo "mishare_nfc_touch: set ro.vendor.nfc.mitouch=1 (post-fs-data)" > /dev/kmsg 2>/dev/null

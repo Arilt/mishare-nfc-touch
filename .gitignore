@@ -3,6 +3,7 @@
 
 # 本地临时/工作目录
 /work/
+_probe/
 *.tmp
 *.bak
 .DS_Store
